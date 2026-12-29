@@ -305,12 +305,24 @@ describe("the popups", () => {
 
   it("the own profile shows the total reports, and the suspension's end", () => {
     const base = { username: "Slow_Mover", country: null, avatar: "a07", gamesPlayed: 5, wins: 1, losses: 4, winRate: 0.2, byLevel: [], bestWin: null, weeklyStrongestRank: null };
-    const own = render(createElement(ProfileStats, { profile: { ...base, conduct: { reports: 0, totalReports: 4, suspendedUntil: new Date(NOW + 30 * DAY).toISOString() } } }));
-    expect(own).toContain("<dt>Reports</dt>");
-    expect(own).toMatch(/<span class="lb-stat-number">4<\/span>/);
-    expect(own).toContain("Suspended until 18 December 2026");
-    const others = render(createElement(ProfileStats, { profile: base }));
-    expect(others).not.toContain("Reports");
+    // The suspension display depends on the current clock. Test both sides
+    // of expiry against the same fixed fixture, independent of the CI date.
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(NOW);
+      const own = render(createElement(ProfileStats, { profile: { ...base, conduct: { reports: 0, totalReports: 4, suspendedUntil: new Date(NOW + 30 * DAY).toISOString() } } }));
+      expect(own).toContain("<dt>Reports</dt>");
+      expect(own).toMatch(/<span class="lb-stat-number">4<\/span>/);
+      expect(own).toContain("Suspended until 18 December 2026");
+      const others = render(createElement(ProfileStats, { profile: base }));
+      expect(others).not.toContain("Reports");
+      vi.setSystemTime(NOW + 31 * DAY);
+      const expired = render(createElement(ProfileStats, { profile: { ...base, conduct: { reports: 0, totalReports: 4, suspendedUntil: new Date(NOW + 30 * DAY).toISOString() } } }));
+      expect(expired).toContain("<dt>Reports</dt>");
+      expect(expired).not.toContain("Suspended until");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
